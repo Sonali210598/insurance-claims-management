@@ -1,0 +1,191 @@
+# Insurance Claims & Approval Management Platform
+
+A MERN Stack-based multi-tenant insurance management platform designed to streamline insurance claim submissions, document verification, and approval workflows.
+
+## Overview
+
+The platform enables multiple insurance organizations to manage their insurance products, customers, claims, and approval processes through a centralized system with role-based access control.
+
+## Features
+
+- **Multi-Tenant Architecture:** Supports multiple insurance organizations with isolated data.
+- **Role-Based Access Control:** Super Admin, Organization Admin, Claims Officer, Reviewer, and Customer roles.
+- **Authentication:** Secure login using JWT authentication and password hashing.
+- **Insurance Products:** Create and manage insurance products and coverage details.
+- **Dynamic Forms:** Configurable forms with different field types and validation rules.
+- **Conditional Logic:** Dynamic field visibility, required conditions, and calculated fields.
+- **Workflow Management:** Configurable claim approval stages and role-based assignments.
+- **Claim Management:** Create, submit, review, approve, reject, and track claims.
+- **Document Management:** Upload, download, and verify claim documents.
+- **Dashboard & Reports:** Claim statistics, approval amounts, processing time, and deadlines.
+- **Audit Logs:** Track important user activities and system changes.
+- **Notifications:** Keep users informed about claim updates and actions.
+
+## Tech Stack
+
+### Frontend
+- React.js
+- JavaScript
+- React Router DOM
+- Axios
+- Recharts
+- CSS
+
+### Backend
+- Node.js
+- Express.js
+- JavaScript
+- MongoDB
+- Mongoose
+- JWT Authentication
+- bcrypt
+- Multer
+
+## Project Structure
+
+```text
+insurance-platform/
+│
+├── backend/
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── seeders/
+│   ├── utils/
+│   ├── public/
+│   ├── app.js
+│   └── server.js
+│
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── services/
+│       ├── App.jsx
+│       └── main.jsx
+│
+└── README.md
+```
+
+## Installation & Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/insurance-claims-management.git
+cd insurance-claims-management
+```
+
+### 2. Backend Setup
+
+```bash
+cd backend
+npm install
+```
+
+Create a `.env` file inside the backend folder:
+
+```env
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/insurance_platform
+JWT_SECRET=your_long_random_secret_key
+```
+
+Start the backend:
+
+```bash
+npm run dev
+```
+
+Or, if using the start script:
+
+```bash
+npm start
+```
+
+### 3. Frontend Setup
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend will be available at the Vite development URL, usually:
+
+```text
+http://localhost:5173
+```
+
+Backend API:
+
+```text
+http://localhost:5000/api
+```
+
+## Database Seeding
+
+To populate the database with demo organizations, users, insurance products, forms, workflows, and claims:
+
+```bash
+cd backend
+node seeders/seed.js
+```
+
+**Note:** The seeder clears existing organization, user, product, form, workflow, and claim collections before inserting demo data. Use only with a dedicated development/demo database.
+
+## Demo Credentials
+
+All demo accounts use the password:
+
+`Admin@123`
+
+| Role | Email |
+|---|---|
+| Super Admin | superadmin@platform.com |
+| Organization Admin | admin@abc.com |
+| Claims Officer | officer@abc.com |
+| Reviewer | reviewer@abc.com |
+| Customer | customer1@abc.com |
+
+## Main Modules
+
+1. Authentication & Authorization
+2. Organization Management
+3. Insurance Product Management
+4. Dynamic Form Builder
+5. Conditional Form Logic
+6. Workflow Builder
+7. Claims Management
+8. Document Management
+9. Dashboard & Reporting
+10. Audit Logs
+11. Notifications
+12. User Management
+
+## Security Considerations
+
+- JWT-based authentication.
+- Password hashing using bcrypt.
+- Role-based API authorization.
+- Organization-level tenant data isolation.
+- Server-side validation.
+- Protected document access.
+- Published form and workflow version preservation.
+
+## Future Improvements
+
+- Automated email and SMS notifications.
+- Cloud-based document storage.
+- Advanced analytics and reporting.
+- Automated workflow escalation.
+- Comprehensive automated test coverage.
+
+## Author
+
+Developed as an Insurance Claims & Approval Management Platform using the MERN stack.
