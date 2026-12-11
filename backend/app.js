@@ -6,7 +6,8 @@ var logger = require('morgan');
 const ErrorHandler = require('./src/middleware/errorHandler')
 require('./src/database/mongodb');
 const cors = require('cors');
-
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
 var indexRouter = require('./src/routes/index');
 const authRoutes = require("./src/routes/authRoutes");
 const productRoutes = require('./src/routes/productRoutes');
@@ -30,6 +31,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(cors());
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/', indexRouter);
 app.use("/api/users", userRoutes);
 app.use('/api/auth', authRoutes);

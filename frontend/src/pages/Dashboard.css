@@ -286,3 +286,47 @@
     }
   }
   
+
+
+/* Compact Super Admin Dashboard */
+
+.dashboard-container {
+  padding: 22px;
+}
+
+.dashboard-stats-grid {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.dashboard-stat-card {
+  padding: 16px 18px;
+}
+
+.dashboard-stat-card p {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.dashboard-stat-card h2 {
+  font-size: 23px;
+}
+
+.dashboard-panel {
+  padding: 16px 18px;
+}
+
+.claims-report {
+  margin-bottom: 0;
+}
+
+.claims-report th,
+.claims-report td {
+  padding: 10px 12px;
+}
+
+@media (max-width: 1000px) {
+  .dashboard-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

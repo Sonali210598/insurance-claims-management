@@ -35,6 +35,8 @@ const StatCard = ({ title, value, subtitle }) => (
 );
 
 export default function Dashboard() {
+  const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
   const [overview, setOverview] = useState({});
   const [trends, setTrends] = useState([]);
   const [products, setProducts] = useState([]);
@@ -76,7 +78,6 @@ export default function Dashboard() {
           API.get(`/dashboard/trends${suffix}`),
           API.get(`/dashboard/products${suffix}`),
           API.get(`/dashboard/deadlines${suffix}`),
-          API.get(`/dashboard/claims${suffix}`),
         ]);
 
       setOverview(overviewRes.data.data);
@@ -98,7 +99,7 @@ export default function Dashboard() {
       const params = new URLSearchParams();
 
       params.set("page", currentPage);
-      params.set("limit", 10);
+      params.set("limit", isSuperAdmin ? 5 : 10);
 
       if (filters.from) params.set("from", filters.from);
       if (filters.to) params.set("to", filters.to);
@@ -189,40 +190,82 @@ export default function Dashboard() {
       </div>
 
       <div className="dashboard-stats-grid">
-        <StatCard title="Total Claims" value={overview.totalClaims || 0} />
+  {isSuperAdmin ? (
+    <>
+      <StatCard
+        title="Total Claims"
+        value={overview.totalClaims || 0}
+      />
 
-        <StatCard title="Draft Claims" value={overview.draftClaims || 0} />
+      <StatCard
+        title="Under Review"
+        value={overview.underReviewClaims || 0}
+      />
 
-        <StatCard
-          title="Under Review"
-          value={overview.underReviewClaims || 0}
-        />
+      <StatCard
+        title="Approved Claims"
+        value={overview.approvedClaims || 0}
+      />
 
-        <StatCard
-          title="Information Requested"
-          value={overview.infoRequestedClaims || 0}
-        />
+      <StatCard
+        title="Rejected Claims"
+        value={overview.rejectedClaims || 0}
+      />
+    </>
+  ) : (
+    <>
+      <StatCard title="Total Claims" value={overview.totalClaims || 0} />
 
-        <StatCard
-          title="Approved Claims"
-          value={overview.approvedClaims || 0}
-        />
+      <StatCard title="Draft Claims" value={overview.draftClaims || 0} />
 
-        <StatCard
-          title="Rejected Claims"
-          value={overview.rejectedClaims || 0}
-        />
+      <StatCard title="Under Review" value={overview.underReviewClaims || 0} />
 
-        <StatCard
-          title="Requested Amount"
-          value={formatAmount(overview.totalRequestedAmount)}
-        />
+      <StatCard
+        title="Information Requested"
+        value={overview.infoRequestedClaims || 0}
+      />
 
-        <StatCard
-          title="Approved Amount"
-          value={formatAmount(overview.totalApprovedAmount)}
-        />
-      </div>
+      <StatCard
+        title="Approved Claims"
+        value={overview.approvedClaims || 0}
+      />
+
+      <StatCard
+        title="Rejected Claims"
+        value={overview.rejectedClaims || 0}
+      />
+
+      <StatCard
+        title="Requested Amount"
+        value={formatAmount(overview.totalRequestedAmount)}
+      />
+
+      <StatCard
+        title="Approved Amount"
+        value={formatAmount(overview.totalApprovedAmount)}
+      />
+    </>
+  )}
+</div>
+
+{!isSuperAdmin && (
+  <div className="dashboard-extra-stats">
+    <div>
+      <span>Average Processing Time</span>
+      <strong>{overview.averageProcessingTimeHours || 0} hours</strong>
+    </div>
+
+    <div>
+      <span>Overdue Claims</span>
+      <strong>{deadlines.overdue?.length || 0}</strong>
+    </div>
+
+    <div>
+      <span>Approaching Deadlines</span>
+      <strong>{deadlines.approaching?.length || 0}</strong>
+    </div>
+  </div>
+)}
 
       <div className="dashboard-extra-stats">
         <div>
@@ -240,7 +283,8 @@ export default function Dashboard() {
           <strong>{deadlines.approaching?.length || 0}</strong>
         </div>
       </div>
-
+      {!isSuperAdmin && (
+        <>
       <div className="dashboard-charts-grid">
         <section className="dashboard-panel">
           <h3>Daily Claims Trend</h3>
@@ -331,10 +375,12 @@ export default function Dashboard() {
           )}
         </section>
       </div>
+      </>
+      )}
 
       <section className="dashboard-panel claims-report">
         <div className="report-header">
-          <h3>Claims Report</h3>
+        <h3>{isSuperAdmin ? "Recent Claims" : "Claims Report"}</h3>
 
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All Statuses</option>
@@ -386,6 +432,7 @@ export default function Dashboard() {
             </tbody>
           </table>
         </div>
+        {!isSuperAdmin && (
 
         <div className="pagination">
           <button disabled={page <= 1} onClick={() => fetchClaims(page - 1)}>
@@ -403,6 +450,7 @@ export default function Dashboard() {
             Next
           </button>
         </div>
+        )}
       </section>
     </div>
   );
