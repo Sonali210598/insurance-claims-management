@@ -34,6 +34,7 @@ const menuItems = [
   { name: "Notifications", path: "/notifications", icon: "🔔" },
   { name: "Audit Logs", path: "/audit-logs", icon: "📜" },
   { name: "Users", path: "/users", icon: "👥" },
+  { name: "Create Claim", path: "/create-claim", icon: "➕" },
 ];
 
 function MainLayout() {
@@ -44,6 +45,19 @@ function MainLayout() {
     navigate("/login", { replace: true });
   };
 
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+  const filteredMenuItems =
+    user.role === "CUSTOMER"
+      ? menuItems.filter((item) =>
+          [
+            "/dashboard",
+            "/claims",
+            "/create-claim",
+            "/notifications",
+          ].includes(item.path)
+        )
+      : menuItems.filter((item) => item.path !== "/create-claim");
   return (
     <div className="app-layout">
       <aside className="sidebar">
@@ -58,7 +72,7 @@ function MainLayout() {
         <div className="sidebar-menu">
           <p className="menu-heading">MAIN MENU</p>
 
-          {menuItems.map((item) => (
+          {filteredMenuItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

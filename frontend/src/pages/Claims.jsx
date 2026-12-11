@@ -14,6 +14,17 @@ export default function Claims() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [products, setProducts] = useState([]);
+  const [selectedProduct, setSelectedProduct] = useState("");
+
+  const [claimData, setClaimData] = useState({
+    requestedAmount: "",
+    accident: "",
+    accidentDate: "",
+  });
   const fetchClaims = async () => {
     try {
       setLoading(true);
@@ -27,6 +38,66 @@ export default function Claims() {
       setClaims(Array.isArray(data) ? data : data?.claims || []);
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load claims");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const loadProducts = async () => {
+    try {
+      const response = await API.get("/products");
+      setProducts(response.data.products || []);
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load products");
+    }
+  };
+
+  const handleCreateClaim = async (e) => {
+    e.preventDefault();
+
+    try {
+      setLoading(true);
+      setError("");
+
+      // Step 1: Create draft
+      const draftResponse = await API.post("/claims", {
+        productId: selectedProduct,
+      });
+
+      const newClaim =
+        draftResponse.data.claim || draftResponse.data.data;
+
+      if (!newClaim?._id) {
+        throw new Error("Claim ID not received from server");
+      }
+
+      // Step 2: Submit claim
+      await API.post(`/claims/${newClaim._id}/submit`, {
+        claimData: {
+          requestedAmount: Number(claimData.requestedAmount),
+          accident: claimData.accident,
+          ...(claimData.accident === "Yes"
+            ? { accidentDate: claimData.accidentDate }
+            : {}),
+        },
+      });
+
+      setShowCreateForm(false);
+      setSelectedProduct("");
+      setClaimData({
+        requestedAmount: "",
+        accident: "",
+        accidentDate: "",
+      });
+
+      await fetchClaims();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        err.message ||
+        "Unable to create claim"
+      );
     } finally {
       setLoading(false);
     }
@@ -55,8 +126,7 @@ export default function Claims() {
 
       await API.post(`/claims/${selectedClaim._id}/action`, {
         action,
-        comment,
-        rejectionReason,
+        comment: action === "REJECT" ? rejectionReason : comment,
       });
 
       setSelectedClaim(null);
@@ -74,13 +144,136 @@ export default function Claims() {
   return (
     <div className="management-page">
       <div className="management-header">
-        <div>
-          <h1>Claims Management</h1>
-          <p>Review, track and process insurance claims.</p>
-        </div>
-      </div>
+  <div>
+    <h1>Claims Management</h1>
+    <p>Review, track and process insurance claims.</p>
+  </div>
+
+  {user.role === "CUSTOMER" && (
+    <button
+      onClick={() => {
+        setShowCreateForm(true);
+        loadProducts();
+      }}
+    >
+      + Create New Claim
+    </button>
+  )}
+</div>
 
       {error && <div className="mg-error">{error}</div>}
+
+{showCreateForm && user.role === "CUSTOMER" && (
+ 
+<div className="create-claim-overlay">
+  <div className="create-claim-modal">
+    <div className="create-claim-heading">
+      <div>
+        <h2>Create New Insurance Claim</h2>
+        <p>Fill in the details below to submit your claim.</p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setShowCreateForm(false)}
+      >
+        ×
+      </button>
+    </div>
+
+    <form onSubmit={handleCreateClaim}>
+      <div className="claim-form-group">
+        <label>Insurance Product *</label>
+        <select
+          required
+          value={selectedProduct}
+          onChange={(e) => setSelectedProduct(e.target.value)}
+        >
+          <option value="">Select Insurance Product</option>
+          {products.map((product) => (
+            <option key={product._id} value={product._id}>
+              {product.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="claim-form-group">
+        <label>Requested Amount (₹) *</label>
+        <input
+          type="number"
+          min="1"
+          required
+          placeholder="Enter requested amount"
+          value={claimData.requestedAmount}
+          onChange={(e) =>
+            setClaimData({
+              ...claimData,
+              requestedAmount: e.target.value,
+            })
+          }
+        />
+      </div>
+
+      <div className="claim-form-group">
+        <label>Accident Occurred? *</label>
+        <select
+          required
+          value={claimData.accident}
+          onChange={(e) =>
+            setClaimData({
+              ...claimData,
+              accident: e.target.value,
+              accidentDate: "",
+            })
+          }
+        >
+          <option value="">Select</option>
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+
+      {claimData.accident === "Yes" && (
+        <div className="claim-form-group">
+          <label>Accident Date *</label>
+          <input
+            type="date"
+            required
+            value={claimData.accidentDate}
+            onChange={(e) =>
+              setClaimData({
+                ...claimData,
+                accidentDate: e.target.value,
+              })
+            }
+          />
+        </div>
+      )}
+
+      <div className="create-claim-actions">
+        <button
+          type="button"
+          className="claim-cancel-btn"
+          onClick={() => setShowCreateForm(false)}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="claim-submit-btn"
+          disabled={loading}
+        >
+          {loading ? "Submitting..." : "Submit Claim"}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+)}
+
 
       <div className="mg-toolbar">
         <input
@@ -161,7 +354,6 @@ export default function Claims() {
                   <option value="APPROVE">Approve</option>
                   <option value="REJECT">Reject</option>
                   <option value="REQUEST_INFO">Request Information</option>
-                  <option value="FORWARD">Forward</option>
                 </select>
 
                 {action === "REJECT" && (
@@ -172,7 +364,7 @@ export default function Claims() {
                 )}
 
                 <label>Comment / Instructions</label>
-                <textarea value={comment} onChange={e => setComment(e.target.value)} />
+                <textarea   required={action === "REQUEST_INFO"} value={comment} onChange={e => setComment(e.target.value)} />
 
                 <div className="mg-modal-actions">
                   <button type="button" className="mg-secondary" onClick={() => setSelectedClaim(null)}>Close</button>
