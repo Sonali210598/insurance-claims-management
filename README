@@ -1,191 +1,356 @@
-# Insurance Claims & Approval Management Platform
+# Insurance Claims Management Platform
 
-A MERN Stack-based multi-tenant insurance management platform designed to streamline insurance claim submissions, document verification, and approval workflows.
+A multi-tenant web application for managing insurance organizations,
+users, insurance products, configurable claim forms, approval workflows,
+claim submissions, document handling, notifications, and audit history.
 
-## Overview
+## 1. Project Overview
 
-The platform enables multiple insurance organizations to manage their insurance products, customers, claims, and approval processes through a centralized system with role-based access control.
+The platform is designed to manage the insurance claim lifecycle in one
+application. Multiple insurance organizations can use the platform,
+while access to organization-specific records is controlled through
+authentication, role-based authorization, and tenant-aware backend
+logic.
 
-## Features
+### Main capabilities
 
-- **Multi-Tenant Architecture:** Supports multiple insurance organizations with isolated data.
-- **Role-Based Access Control:** Super Admin, Organization Admin, Claims Officer, Reviewer, and Customer roles.
-- **Authentication:** Secure login using JWT authentication and password hashing.
-- **Insurance Products:** Create and manage insurance products and coverage details.
-- **Dynamic Forms:** Configurable forms with different field types and validation rules.
-- **Conditional Logic:** Dynamic field visibility, required conditions, and calculated fields.
-- **Workflow Management:** Configurable claim approval stages and role-based assignments.
-- **Claim Management:** Create, submit, review, approve, reject, and track claims.
-- **Document Management:** Upload, download, and verify claim documents.
-- **Dashboard & Reports:** Claim statistics, approval amounts, processing time, and deadlines.
-- **Audit Logs:** Track important user activities and system changes.
-- **Notifications:** Keep users informed about claim updates and actions.
+-   Multi-organization management
+-   JWT-based user authentication
+-   Role-based access control
+-   Organization-level tenant isolation
+-   Insurance product management
+-   Dynamic claim form configuration
+-   Configurable claim approval workflows
+-   Customer claim submission
+-   Supporting document handling
+-   Claim review and status processing
+-   Notifications and unread notification tracking
+-   Audit log history
+-   Role-oriented dashboards
 
-## Tech Stack
+> Note: The exact actions available to each role depend on the
+> permissions configured in the running application. Demonstrate only
+> features that are working in your current build.
 
-### Frontend
-- React.js
-- JavaScript
-- React Router DOM
-- Axios
-- Recharts
-- CSS
+## 2. Technology Stack
 
-### Backend
-- Node.js
-- Express.js
-- JavaScript
-- MongoDB
-- Mongoose
-- JWT Authentication
-- bcrypt
-- Multer
+  Layer               Technology
+  ------------------- ------------------------------------------
+  Frontend            React.js, JavaScript, CSS
+  API communication   Axios
+  Backend             Node.js, Express.js
+  Database            MongoDB
+  ODM                 Mongoose
+  Authentication      JSON Web Token (JWT)
+  Authorization       Role-based middleware
+  Tenant handling     Tenant middleware / organization context
+  File handling       Multer (where configured)
 
-## Project Structure
+## 3. User Roles
 
-```text
-insurance-platform/
-│
+The application contains the following role types:
+
+  -----------------------------------------------------------------------
+  Role                                Responsibility
+  ----------------------------------- -----------------------------------
+  `SUPER_ADMIN`                       Platform-level organization
+                                      administration and oversight
+
+  `ORGANIZATION_ADMIN`                Manages users and
+                                      organization-level configuration
+
+  `CLAIMS_OFFICER`                    Performs permitted claim-processing
+                                      activities
+
+  `REVIEWER`                          Reviews claims and performs
+                                      permitted review-stage actions
+
+  `CUSTOMER`                          Views available products, submits
+                                      claims, provides supporting
+                                      information, and tracks claim
+                                      progress
+  -----------------------------------------------------------------------
+
+## 4. Main Modules
+
+### Dashboard
+
+Displays summary information relevant to the logged-in role. Dashboard
+content is intended to remain focused and avoid unnecessary scrolling.
+
+### Organization Management
+
+Supports platform-level organization administration and
+organization-specific access.
+
+### User Management
+
+Provides user listing and management capabilities, including role and
+organization assignment and user status controls, according to the
+implemented permissions.
+
+### Insurance Product Management
+
+Allows an organization to manage the insurance products offered to
+customers.
+
+### Dynamic Form Builder
+
+Allows configurable claim forms to be created for insurance products.
+Form configuration can include supported field types and validation
+settings. Forms can be edited and associated with products.
+
+### Workflow Management
+
+Allows approval workflows to be configured with stages. Workflow
+operations include create, list, retrieve, update, preview, and publish
+routes in the backend route structure.
+
+### Claims Management
+
+Supports the claim lifecycle, including customer submissions and
+authorized staff review and processing actions.
+
+### Document Management
+
+Supports claim-related document handling and review, subject to the
+current upload and storage configuration.
+
+### Notifications
+
+Provides notification listing, unread count, mark-as-read,
+mark-all-as-read, and delete operations in the backend route structure.
+
+### Audit Logs
+
+Provides access to audit history, including general audit records and
+claim-specific audit history.
+
+## 5. Application Flow
+
+1.  A platform administrator creates or manages insurance organizations.
+2.  An organization administrator manages users and organization
+    configuration.
+3.  The organization creates insurance products.
+4.  A dynamic claim form is configured and associated with a product.
+5.  An approval workflow is configured and published.
+6.  A customer selects a product and submits the required claim
+    information.
+7.  Supporting documents are attached when required.
+8.  Authorized claims staff or reviewers inspect the claim and perform
+    actions allowed by their role and the workflow.
+9.  Claim status and related activity can be tracked through the
+    application.
+
+## 6. Project Structure
+
+The project is organized into separate frontend and backend
+applications. The backend follows a routes/controllers/models/middleware
+structure.
+
+``` text
+insurance-claims-management/
 ├── backend/
 │   ├── config/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── seeders/
-│   ├── utils/
-│   ├── public/
+│   ├── src/
+│   │   ├── routes/
+│   │   ├── controller/
+│   │   ├── model/
+│   │   ├── middleware/
+│   │   ├── utils/
+│   │   ├── database/
+│   │   └── seeders/
 │   ├── app.js
-│   └── server.js
+│   ├── package.json
+│   └── .env
 │
-├── frontend/
-│   ├── public/
-│   └── src/
-│       ├── components/
-│       ├── pages/
-│       ├── services/
-│       ├── App.jsx
-│       └── main.jsx
-│
-└── README.md
+└── frontend/
+    ├── src/
+    │   ├── components/
+    │   ├── pages/
+    │   ├── services/
+    │   └── ...
+    ├── package.json
+    └── .env
 ```
 
-## Installation & Setup
+> Folder names may vary slightly depending on the final repository
+> structure. Keep this tree aligned with the files actually committed to
+> GitHub.
 
-### 1. Clone the Repository
+## 7. Local Setup
 
-```bash
-git clone https://github.com/YOUR_USERNAME/insurance-claims-management.git
+### Prerequisites
+
+Install the following before running the project:
+
+-   Node.js and npm
+-   MongoDB running locally or a MongoDB connection string
+-   Git (optional, for cloning the repository)
+
+### Step 1: Clone the repository
+
+``` bash
+git clone <YOUR_REPOSITORY_URL>
 cd insurance-claims-management
 ```
 
-### 2. Backend Setup
+### Step 2: Configure the backend
 
-```bash
+``` bash
 cd backend
 npm install
 ```
 
-Create a `.env` file inside the backend folder:
+Create a `.env` file in the backend directory. Use the variable names
+expected by the backend configuration and source code.
 
-```env
+Example template (replace values with your own local configuration):
+
+``` env
 PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/insurance_platform
-JWT_SECRET=your_long_random_secret_key
+MONGO_URI=mongodb://127.0.0.1:27017/insurance_claims
+JWT_SECRET=replace_with_a_long_random_secret
 ```
 
-Start the backend:
+If the application uses different environment variable names or
+additional required settings, follow the actual backend configuration
+and update this example accordingly.
 
-```bash
+Start the backend using the script defined in `backend/package.json`.
+For example, if the project defines a `dev` script:
+
+``` bash
 npm run dev
 ```
 
-Or, if using the start script:
+### Step 3: Configure the frontend
 
-```bash
-npm start
-```
+Open a second terminal:
 
-### 3. Frontend Setup
-
-Open another terminal:
-
-```bash
+``` bash
 cd frontend
 npm install
+```
+
+Configure the frontend API base URL using the environment variable
+expected by the frontend API service. For a Vite application, this is
+commonly stored in `frontend/.env`:
+
+``` env
+VITE_API_URL=http://localhost:5000/api
+```
+
+Use the exact API URL and variable name expected by
+`frontend/src/services/api.js`.
+
+Start the frontend using the script defined in `frontend/package.json`.
+For a Vite project, this is commonly:
+
+``` bash
 npm run dev
 ```
 
-The frontend will be available at the Vite development URL, usually:
+Open the local URL printed in the terminal.
 
-```text
-http://localhost:5173
+## 8. Database Seeding and Demo Accounts
+
+If the repository includes a seeder, run it using the command defined in
+the backend `package.json` or the seeder instructions in the source
+code.
+
+Demo account credentials should be documented separately or added here
+only after confirming the actual seeded email addresses and passwords.
+
+Do not commit production credentials, private keys, or real customer
+data to the repository.
+
+## 9. API Areas
+
+The backend route modules cover these areas:
+
+-   Authentication
+-   Organizations
+-   Users
+-   Insurance products
+-   Dynamic forms
+-   Workflows
+-   Claims
+-   Documents
+-   Notifications
+-   Audit logs
+-   Dashboard data
+
+Protected endpoints require a valid JWT. Requests should send the token
+in the authorization header:
+
+``` http
+Authorization: Bearer <JWT_TOKEN>
 ```
 
-Backend API:
+The exact endpoint paths, request bodies, and response formats are
+defined in the backend route and controller files.
 
-```text
-http://localhost:5000/api
-```
+## 10. Security Approach
 
-## Database Seeding
+-   JWT authentication is used for protected API access.
+-   Role-based middleware restricts operations according to the
+    authenticated user's role.
+-   Tenant middleware establishes or validates organization context.
+-   Tenant-specific queries should be scoped to the authenticated user's
+    permitted organization.
+-   Secrets and environment configuration should be stored in local
+    `.env` files and excluded from version control.
 
-To populate the database with demo organizations, users, insurance products, forms, workflows, and claims:
+## 11. Verification Checklist
 
-```bash
-cd backend
-node seeders/seed.js
-```
+Use this checklist to verify the application before sharing the
+repository:
 
-**Note:** The seeder clears existing organization, user, product, form, workflow, and claim collections before inserting demo data. Use only with a dedicated development/demo database.
+-   [ ] MongoDB starts and the backend connects successfully.
+-   [ ] Backend starts without errors.
+-   [ ] Frontend starts and can reach the backend.
+-   [ ] Login works with the intended demo accounts.
+-   [ ] Role-based screens and protected actions behave as expected.
+-   [ ] Organization-scoped data is displayed for the correct tenant.
+-   [ ] Products can be viewed and managed by authorized users.
+-   [ ] Dynamic forms can be created and associated with products.
+-   [ ] Workflows can be created and previewed/published, if enabled.
+-   [ ] Customers can submit claims.
+-   [ ] Supporting document upload works, if enabled.
+-   [ ] Authorized staff can process claims.
+-   [ ] Notifications and audit records are visible where generated.
+-   [ ] Cross-organization access is denied.
+-   [ ] No `.env` files, secrets, or private data are committed.
 
-## Demo Credentials
+Only mark an item as complete after testing it in the current
+environment.
 
-All demo accounts use the password:
+## 12. Known Documentation Note
 
-`Admin@123`
+Swagger/OpenAPI annotations were added during development, but the final
+Swagger scan returned an empty paths result. Therefore, Swagger UI
+availability was not confirmed at the time this README was prepared. The
+route files remain the source of truth for the API implementation until
+the Swagger configuration is corrected and verified.
 
-| Role | Email |
-|---|---|
-| Super Admin | superadmin@platform.com |
-| Organization Admin | admin@abc.com |
-| Claims Officer | officer@abc.com |
-| Reviewer | reviewer@abc.com |
-| Customer | customer1@abc.com |
+## 13. Future Improvements
 
-## Main Modules
+Potential improvements include:
 
-1. Authentication & Authorization
-2. Organization Management
-3. Insurance Product Management
-4. Dynamic Form Builder
-5. Conditional Form Logic
-6. Workflow Builder
-7. Claims Management
-8. Document Management
-9. Dashboard & Reporting
-10. Audit Logs
-11. Notifications
-12. User Management
+-   Expand automated unit and integration test coverage.
+-   Complete and verify Swagger/OpenAPI generation.
+-   Add structured logging and production monitoring.
+-   Use production-grade object storage for uploaded documents.
+-   Add reporting and analytics for claim processing.
+-   Add deployment configuration and CI/CD workflows.
+-   Review security controls and tenant-isolation tests before
+    production use.
 
-## Security Considerations
 
-- JWT-based authentication.
-- Password hashing using bcrypt.
-- Role-based API authorization.
-- Organization-level tenant data isolation.
-- Server-side validation.
-- Protected document access.
-- Published form and workflow version preservation.
 
-## Future Improvements
+------------------------------------------------------------------------
 
-- Automated email and SMS notifications.
-- Cloud-based document storage.
-- Advanced analytics and reporting.
-- Automated workflow escalation.
-- Comprehensive automated test coverage.
-
-## Author
-
-Developed as an Insurance Claims & Approval Management Platform using the MERN stack.
+This README describes the project at a high level. Confirm environment
+variable names, scripts, seed commands, API paths, and demo credentials
+against the final source code before publishing.
