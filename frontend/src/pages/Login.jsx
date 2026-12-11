@@ -1,44 +1,64 @@
 
 import { useState } from "react";
-import axios from "axios";
+import API from "../services/api";
 import { useNavigate } from "react-router-dom";
-
+import "./Login.css";
 function Login() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
     email: "",
     password: "",
+    organizationSlug: "",
   });
 
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleChange = (e) => {
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
+    setLoading(true);
 
     try {
-      const response = await axios.post(
-        "http://localhost:5000/api/auth/login",
-        form
-      );
+      const payload = {
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+      };
 
+      // Super Admin does not need an organization slug.
+      if (form.organizationSlug.trim()) {
+        payload.organizationSlug = form.organizationSlug
+          .trim()
+          .toLowerCase();
+      }
+
+      const response = await API.post("/auth/login", payload);
       const data = response.data;
 
-      // Adjust these keys according to your login API response.
-      const token = data.token || data.data?.token;
-
-      if (!token) {
+      if (!data.token) {
         throw new Error("Token not found in login response");
       }
 
-      localStorage.setItem("token", token);
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
 
       navigate("/dashboard");
     } catch (err) {
       setError(
-        err.response?.data?.message || err.message || "Login failed"
+        err.response?.data?.message ||
+        err.message ||
+        "Login failed"
       );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -52,25 +72,33 @@ function Login() {
 
         <input
           type="email"
+          name="email"
           placeholder="Email Address"
           value={form.email}
-          onChange={(e) =>
-            setForm({ ...form, email: e.target.value })
-          }
+          onChange={handleChange}
           required
         />
 
         <input
           type="password"
+          name="password"
           placeholder="Password"
           value={form.password}
-          onChange={(e) =>
-            setForm({ ...form, password: e.target.value })
-          }
+          onChange={handleChange}
           required
         />
 
-        <button type="submit">Login</button>
+        <input
+          type="text"
+          name="organizationSlug"
+          placeholder="Organization Slug (e.g. abc-insurance)"
+          value={form.organizationSlug}
+          onChange={handleChange}
+        />
+
+        <button type="submit" disabled={loading}>
+          {loading ? "Logging in..." : "Login"}
+        </button>
       </form>
     </div>
   );

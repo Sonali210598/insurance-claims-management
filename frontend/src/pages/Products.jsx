@@ -27,20 +27,27 @@ export default function Products() {
     try {
       setLoading(true);
       setError("");
-
+  
       const response = await API.get("/products", {
         params: { search, page, limit: 10 },
       });
-
-      const result = response.data.data;
-      setProducts(Array.isArray(result) ? result : result?.products || []);
+  
+      console.log("Products API Response:", response.data);
+  
+      const result = response.data;
+  
+      setProducts(result.products || []);
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to load products");
+      console.error("Fetch Products Error:", err);
+  
+      setError(
+        err.response?.data?.message || "Unable to load products"
+      );
+      setProducts([]);
     } finally {
       setLoading(false);
     }
   };
-
   useEffect(() => {
     fetchProducts();
   }, [search, page]);
