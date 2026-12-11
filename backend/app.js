@@ -8,7 +8,6 @@ require('./src/database/mongodb');
 const cors = require('cors');
 
 var indexRouter = require('./src/routes/index');
-var usersRouter = require('./src/routes/users');
 const authRoutes = require("./src/routes/authRoutes");
 const productRoutes = require('./src/routes/productRoutes');
 const formRoutes = require("./src/routes/formRoutes");
@@ -19,6 +18,8 @@ const dashboardRoutes = require("./src/routes/dashboardRoutes");
 const auditRoutes = require("./src/routes/auditRoutes");
 const notificationRoutes = require("./src/routes/notificationRoutes");
 const organizationRoutes = require("./src/routes/organizationRoutes");
+const userRoutes = require("./src/routes/userRoutes");
+
 
 
 var app = express();
@@ -30,7 +31,7 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(cors());
 app.use('/', indexRouter);
-app.use('/users', usersRouter);
+app.use("/api/users", userRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use("/api/forms", formRoutes);

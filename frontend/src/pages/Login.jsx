@@ -3,13 +3,13 @@ import { useState } from "react";
 import API from "../services/api";
 import { useNavigate } from "react-router-dom";
 import "./Login.css";
+
 function Login() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
     email: "",
     password: "",
-    organizationSlug: "",
   });
 
   const [error, setError] = useState("");
@@ -32,13 +32,6 @@ function Login() {
         email: form.email.trim().toLowerCase(),
         password: form.password,
       };
-
-      // Super Admin does not need an organization slug.
-      if (form.organizationSlug.trim()) {
-        payload.organizationSlug = form.organizationSlug
-          .trim()
-          .toLowerCase();
-      }
 
       const response = await API.post("/auth/login", payload);
       const data = response.data;
@@ -86,14 +79,6 @@ function Login() {
           value={form.password}
           onChange={handleChange}
           required
-        />
-
-        <input
-          type="text"
-          name="organizationSlug"
-          placeholder="Organization Slug (e.g. abc-insurance)"
-          value={form.organizationSlug}
-          onChange={handleChange}
         />
 
         <button type="submit" disabled={loading}>

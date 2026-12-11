@@ -13,8 +13,9 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       required: true,
+      unique: true,
       lowercase: true,
-      trim: true
+      trim: true,
     },
 
     password: {
@@ -70,10 +71,6 @@ userSchema.methods.comparePassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-// Email unique within an organization
-userSchema.index(
-  { organizationId: 1, email: 1 },
-  { unique: true }
-);
+
 
 module.exports = mongoose.model("User", userSchema);

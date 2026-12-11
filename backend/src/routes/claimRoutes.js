@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 
 const {
+  saveClaimDraft,
   createClaim,
   getClaims,
   getClaimById,
@@ -19,6 +20,11 @@ router.use(protect);
 router.use(attachTenant);
 
 // Customer claim creation and submission
+router.patch(
+  "/:id/draft",
+  authorize("CUSTOMER"),
+  saveClaimDraft
+);
 router.post(
   "/",
   authorize("CUSTOMER"),
@@ -65,7 +71,7 @@ router.get(
 // Review actions
 router.post(
   "/:id/action",
-  authorize("CLAIMS_OFFICER", "REVIEWER"),
+  authorize("CLAIMS_OFFICER", "REVIEWER",  "ORGANIZATION_ADMIN"),
   performClaimAction
 );
 

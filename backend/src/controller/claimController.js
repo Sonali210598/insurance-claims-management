@@ -169,6 +169,8 @@ exports.createClaim = async (req, res) => {
   }
 };
 
+
+
 // 2. Get claims with pagination and filters
 exports.getClaims = async (req, res) => {
   try {
@@ -803,6 +805,101 @@ exports.respondToInfoRequest = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Information submitted successfully",
+      data: claim,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+
+// Save or update claim draft
+exports.saveClaimDraft = async (req, res) => {
+  try {
+    const { claimData } = req.body;
+
+    if (
+      !claimData ||
+      typeof claimData !== "object" ||
+      Array.isArray(claimData)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "claimData must be an object",
+      });
+    }
+
+    const claim = await Claim.findOne({
+      _id: req.params.id,
+      organizationId: req.organizationId,
+      customerId: req.user._id,
+      status: "DRAFT",
+    });
+
+    if (!claim) {
+      return res.status(404).json({
+        success: false,
+        message: "Draft claim not found",
+      });
+    }
+
+    // Allow only fields defined in the saved form snapshot
+    const allowedFields = new Set(
+      (claim.formSnapshot.fields || []).map((field) => field.name)
+    );
+
+    const safeValues = {};
+
+    for (const [key, value] of Object.entries(claimData)) {
+      if (!allowedFields.has(key)) {
+        return res.status(400).json({
+          success: false,
+          message: `Unknown form field: ${key}`,
+        });
+      }
+
+      safeValues[key] = value;
+    }
+
+    claim.claimData = {
+      ...(claim.claimData || {}),
+      ...safeValues,
+    };
+
+    const amount = Number(claim.claimData.requestedAmount);
+
+    claim.requestedAmount =
+      Number.isFinite(amount) && amount > 0 ? amount : 0;
+
+    addHistory(
+      claim,
+      "CLAIM_DRAFT_UPDATED",
+      req.user,
+      "Customer saved claim draft"
+    );
+
+    await claim.save();
+
+    await createAuditLog({
+      req,
+      action: "CLAIM_DRAFT_UPDATED",
+      entityType: "CLAIM",
+      entityId: claim._id,
+      claimId: claim._id,
+      newValue: {
+        status: claim.status,
+        claimData: safeValues,
+      },
+      description: "Customer updated claim draft",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Claim draft saved successfully",
       data: claim,
     });
   } catch (error) {

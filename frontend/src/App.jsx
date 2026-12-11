@@ -19,45 +19,105 @@ import Claims from "./pages/Claims";
 import Documents from "./pages/Documents";
 import Users from "./pages/Users";
 import AuditLogs from "./pages/AuditLogs";
-import "./App.css";
 import Organizations from "./pages/Organizations";
 import Products from "./pages/Products";
+import "./App.css";
+
+const ROLE = {
+  SUPER_ADMIN: "SUPER_ADMIN",
+  ORGANIZATION_ADMIN: "ORGANIZATION_ADMIN",
+  CLAIMS_OFFICER: "CLAIMS_OFFICER",
+  REVIEWER: "REVIEWER",
+  CUSTOMER: "CUSTOMER",
+};
 
 const menuItems = [
-  { name: "Dashboard", path: "/dashboard", icon: "📊" },
-  { name: "Organizations", path: "/organizations", icon: "🏢" },
-  { name: "Insurance Products", path: "/products", icon: "📦" },
-  { name: "Dynamic Forms", path: "/forms", icon: "📝" },
-  { name: "Workflows", path: "/workflows", icon: "🔄" },
-  { name: "Claims", path: "/claims", icon: "📋" },
-  { name: "Documents", path: "/documents", icon: "📁" },
-  { name: "Notifications", path: "/notifications", icon: "🔔" },
-  { name: "Audit Logs", path: "/audit-logs", icon: "📜" },
-  { name: "Users", path: "/users", icon: "👥" },
-  { name: "Create Claim", path: "/create-claim", icon: "➕" },
+  {
+    name: "Dashboard",
+    path: "/dashboard",
+    icon: "📊",
+    roles: Object.values(ROLE),
+  },
+  {
+    name: "Organizations",
+    path: "/organizations",
+    icon: "🏢",
+    roles: [ROLE.SUPER_ADMIN],
+  },
+  {
+    name: "Insurance Products",
+    path: "/products",
+    icon: "📦",
+    roles: [ROLE.SUPER_ADMIN, ROLE.ORGANIZATION_ADMIN],
+  },
+  {
+    name: "Dynamic Forms",
+    path: "/forms",
+    icon: "📝",
+    roles: [ROLE.SUPER_ADMIN, ROLE.ORGANIZATION_ADMIN],
+  },
+  {
+    name: "Workflows",
+    path: "/workflows",
+    icon: "🔄",
+    roles: [ROLE.SUPER_ADMIN, ROLE.ORGANIZATION_ADMIN],
+  },
+  {
+    name: "Claims",
+    path: "/claims",
+    icon: "📋",
+    roles: Object.values(ROLE),
+  },
+  {
+    name: "Documents",
+    path: "/documents",
+    icon: "📁",
+    roles: Object.values(ROLE),
+  },
+  {
+    name: "Notifications",
+    path: "/notifications",
+    icon: "🔔",
+    roles: Object.values(ROLE),
+  },
+  {
+    name: "Audit Logs",
+    path: "/audit-logs",
+    icon: "📜",
+    roles: [ROLE.SUPER_ADMIN, ROLE.ORGANIZATION_ADMIN],
+  },
+  {
+    name: "Users",
+    path: "/users",
+    icon: "👥",
+    roles: [ROLE.SUPER_ADMIN, ROLE.ORGANIZATION_ADMIN],
+  },
 ];
+
+function RoleProtectedRoute({ allowedRoles }) {
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Outlet />;
+}
 
 function MainLayout() {
   const navigate = useNavigate();
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+  const filteredMenuItems = menuItems.filter((item) =>
+    item.roles.includes(user.role)
+  );
 
   const handleLogout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem("user");
     navigate("/login", { replace: true });
   };
 
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
-
-  const filteredMenuItems =
-    user.role === "CUSTOMER"
-      ? menuItems.filter((item) =>
-          [
-            "/dashboard",
-            "/claims",
-            "/create-claim",
-            "/notifications",
-          ].includes(item.path)
-        )
-      : menuItems.filter((item) => item.path !== "/create-claim");
   return (
     <div className="app-layout">
       <aside className="sidebar">
@@ -101,16 +161,6 @@ function MainLayout() {
   );
 }
 
-// Temporary page for modules whose frontend pages are not connected yet
-function ModulePlaceholder() {
-  return (
-    <div className="module-placeholder">
-      <h2>Module Page</h2>
-      <p>This module's frontend page is not connected yet.</p>
-    </div>
-  );
-}
-
 function App() {
   return (
     <BrowserRouter>
@@ -119,17 +169,35 @@ function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<MainLayout />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/notifications" element={<Notifications />} />
+            {/* All roles */}
+            <Route element={
+              <RoleProtectedRoute allowedRoles={Object.values(ROLE)} />
+            }>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/claims" element={<Claims />} />
+              <Route path="/documents" element={<Documents />} />
+              <Route path="/notifications" element={<Notifications />} />
+            </Route>
 
-            <Route path="/organizations" element={<Organizations />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/forms" element={<Forms />} />
-            <Route path="/workflows" element={<Workflows />} />
-            <Route path="/claims" element={<Claims />} />
-            <Route path="/documents" element={<Documents />} />
-            <Route path="/audit-logs" element={<AuditLogs />} />
-            <Route path="/users" element={<Users />} />
+            {/* Super Admin only */}
+            <Route element={
+              <RoleProtectedRoute allowedRoles={[ROLE.SUPER_ADMIN]} />
+            }>
+              <Route path="/organizations" element={<Organizations />} />
+            </Route>
+
+            {/* Super Admin + Organization Admin */}
+            <Route element={
+              <RoleProtectedRoute
+                allowedRoles={[ROLE.SUPER_ADMIN, ROLE.ORGANIZATION_ADMIN]}
+              />
+            }>
+              <Route path="/products" element={<Products />} />
+              <Route path="/forms" element={<Forms />} />
+              <Route path="/workflows" element={<Workflows />} />
+              <Route path="/audit-logs" element={<AuditLogs />} />
+              <Route path="/users" element={<Users />} />
+            </Route>
           </Route>
         </Route>
 

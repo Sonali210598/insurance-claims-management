@@ -19,9 +19,11 @@ const generateToken = (user) => {
 // @desc    Login user
 // @route   POST /api/auth/login
 // @access  Public
+
 const login = async (req, res) => {
   try {
-    const { email, password, organizationSlug } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const { password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -30,37 +32,8 @@ const login = async (req, res) => {
       });
     }
 
-    let user;
-
-    // Super Admin has no organization
-    if (email === email.trim().toLowerCase()) {
-      user = await User.findOne({
-        email: email.trim().toLowerCase(),
-        role: "SUPER_ADMIN",
-        organizationId: null,
-      }).select("+password");
-    }
-
-    // Tenant users must provide their organization slug
-    if (!user && organizationSlug) {
-      const organization = await Organization.findOne({
-        slug: organizationSlug.toLowerCase(),
-        status: "ACTIVE",
-      });
-
-      if (!organization) {
-        return res.status(401).json({
-          success: false,
-          message: "Invalid organization or login credentials",
-        });
-      }
-
-      user = await User.findOne({
-        email: email.trim().toLowerCase(),
-        organizationId: organization._id,
-        role: { $ne: "SUPER_ADMIN" },
-      }).select("+password");
-    }
+    // Email is globally unique across the platform.
+    const user = await User.findOne({ email }).select("+password");
 
     if (!user) {
       return res.status(401).json({
@@ -74,6 +47,28 @@ const login = async (req, res) => {
         success: false,
         message: "Your account is inactive",
       });
+    }
+
+    // Super Admin does not belong to an organization.
+    if (user.role !== "SUPER_ADMIN") {
+      if (!user.organizationId) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account is not linked to an organization",
+        });
+      }
+
+      const organization = await Organization.findOne({
+        _id: user.organizationId,
+        status: "ACTIVE",
+      });
+
+      if (!organization) {
+        return res.status(403).json({
+          success: false,
+          message: "Your organization is inactive",
+        });
+      }
     }
 
     const isPasswordValid = await user.comparePassword(password);
@@ -107,5 +102,6 @@ const login = async (req, res) => {
     });
   }
 };
+
 
 module.exports = { login };

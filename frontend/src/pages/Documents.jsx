@@ -4,6 +4,7 @@ import API from "../services/api";
 import "./Management.css";
 
 export default function Documents() {
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
   const [claims, setClaims] = useState([]);
   const [selectedClaim, setSelectedClaim] = useState("");
   const [documents, setDocuments] = useState([]);
@@ -79,23 +80,37 @@ export default function Documents() {
     }
   };
 
-  const reviewDocument = async (id, verificationStatus) => {
-    const reviewerComment = window.prompt(
-      verificationStatus === "REJECTED" ? "Enter rejection reason:" : "Optional review comment:"
+ 
+const reviewDocument = async (id, verificationStatus) => {
+  const reviewerComment = window.prompt(
+    verificationStatus === "REJECTED"
+      ? "Enter rejection reason:"
+      : "Optional review comment:"
+  );
+
+  if (verificationStatus === "REJECTED" && !reviewerComment?.trim()) {
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setError("");
+
+    await API.patch(`/documents/${id}/review`, {
+      action: verificationStatus === "VERIFIED" ? "VERIFY" : "REJECT",
+      comment: reviewerComment || "",
+    });
+
+    await loadDocuments(selectedClaim);
+  } catch (err) {
+    setError(
+      err.response?.data?.message || "Unable to review document"
     );
+  } finally {
+    setLoading(false);
+  }
+};
 
-    if (verificationStatus === "REJECTED" && !reviewerComment?.trim()) return;
-
-    try {
-      await API.patch(`/documents/${id}/review`, {
-        verificationStatus,
-        reviewerComment: reviewerComment || "",
-      });
-      await loadDocuments(selectedClaim);
-    } catch (err) {
-      setError(err.response?.data?.message || "Unable to review document");
-    }
-  };
 
   const downloadDocument = async (id) => {
     try {
@@ -139,6 +154,7 @@ export default function Documents() {
           ))}
         </select>
 
+        {user.role !== "SUPER_ADMIN" && (
         <form onSubmit={uploadFiles}>
           <label>Document Type</label>
           <select value={documentType} onChange={e => setDocumentType(e.target.value)}>
@@ -157,6 +173,7 @@ export default function Documents() {
             {loading ? "Please wait..." : "Upload Documents"}
           </button>
         </form>
+        )}
       </div>
 
       <div className="mg-card">

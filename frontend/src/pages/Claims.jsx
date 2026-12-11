@@ -95,82 +95,91 @@ export default function Claims() {
     }
   };
 
-  const handleCreateClaim = async (e) => {
-    e.preventDefault();
-  
-    try {
-      setLoading(true);
-      setError("");
-      setFormErrors({});
-  
-      if (!selectedProduct || !selectedForm) {
-        throw new Error("Please select a product and form.");
-      }
-  
-      // Step 1: Validate dynamic form
+ 
+const handleCreateClaim = async (e, shouldSubmit = false) => {
+  e.preventDefault();
+
+  try {
+    setLoading(true);
+    setError("");
+    setFormErrors({});
+
+    if (!selectedProduct || !selectedForm) {
+      throw new Error("Please select a product and form.");
+    }
+
+    let valuesToSave = formValues;
+
+    // Full validation only when submitting
+    if (shouldSubmit) {
       const validationResponse = await API.post(
         `/forms/${selectedForm._id}/validate`,
         { values: formValues }
       );
-  
+
       if (!validationResponse.data.success) {
         setFormErrors(validationResponse.data.errors || {});
         throw new Error("Please fill all required fields correctly.");
       }
-  
-      const validatedValues = validationResponse.data.values;
-  
-      // Step 2: Check requested amount
-      const requestedAmount = Number(validatedValues.requestedAmount);
-  
+
+      valuesToSave = validationResponse.data.values;
+
+      const requestedAmount = Number(valuesToSave.requestedAmount);
+
       if (!requestedAmount || requestedAmount <= 0) {
-        throw new Error("Valid requestedAmount field is required in the form.");
+        throw new Error("Valid requestedAmount is required.");
       }
-  
-      // Step 3: Create draft
-      const draftResponse = await API.post("/claims", {
-        productId: selectedProduct,
-      });
-  
-      const newClaim =
-        draftResponse.data.claim || draftResponse.data.data;
-  
-      if (!newClaim?._id) {
-        throw new Error("Claim ID not received from server.");
-      }
-  
-      // Step 4: Submit claim with dynamic values
-      await API.post(`/claims/${newClaim._id}/submit`, {
-        claimData: validatedValues,
-      });
-  
-      // Step 5: Reset form
-      setShowCreateForm(false);
-      setSelectedProduct("");
-      setSelectedForm(null);
-      setFormValues({});
-      setFormErrors({});
-  
-      await fetchClaims();
-  
-    } catch (err) {
-      const errors = err.response?.data?.errors;
-  
-      if (Array.isArray(errors)) {
-        
-        setFormErrors({ _form: errors.join(", ") });
-      }
-  
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to create claim"
-      );
-    } finally {
-      setLoading(false);
     }
-  
-  };
+
+    // Create a new draft
+    const draftResponse = await API.post("/claims", {
+      productId: selectedProduct,
+    });
+
+    const newClaim = draftResponse.data.data || draftResponse.data.claim;
+
+    if (!newClaim?._id) {
+      throw new Error("Claim ID not received from server.");
+    }
+
+    // Save entered values in the draft
+    await API.patch(`/claims/${newClaim._id}/draft`, {
+      claimData: valuesToSave,
+    });
+
+    // Submit only if Submit Claim button was clicked
+    if (shouldSubmit) {
+      await API.post(`/claims/${newClaim._id}/submit`, {
+        claimData: valuesToSave,
+      });
+    }
+
+    setShowCreateForm(false);
+    setSelectedProduct("");
+    setSelectedForm(null);
+    setFormValues({});
+    setFormErrors({});
+
+    await fetchClaims();
+
+    setError("");
+  } catch (err) {
+    const errors = err.response?.data?.errors;
+
+    if (Array.isArray(errors)) {
+      setFormErrors({ _form: errors.join(", ") });
+    }
+
+    setError(
+      err.response?.data?.message ||
+      err.message ||
+      "Unable to save claim"
+    );
+  } finally {
+    setLoading(false);
+  }
+};
+
   useEffect(() => {
     fetchClaims();
   }, [status, search]);
@@ -405,7 +414,7 @@ export default function Claims() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateClaim}>
+            <form onSubmit={(e) => handleCreateClaim(e, true)}>
               <div className="claim-form-group">
                 <label>Insurance Product *</label>
                 <select
@@ -458,76 +467,34 @@ export default function Claims() {
     ))}
   </>
 )}
-              <div className="claim-form-group">
-                <label>Requested Amount (₹) *</label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  placeholder="Enter requested amount"
-                  value={claimData.requestedAmount}
-                  onChange={(e) =>
-                    setClaimData({
-                      ...claimData,
-                      requestedAmount: e.target.value,
-                    })
-                  }
-                />
-              </div>
+           
 
-              <div className="claim-form-group">
-                <label>Accident Occurred? *</label>
-                <select
-                  required
-                  value={claimData.accident}
-                  onChange={(e) =>
-                    setClaimData({
-                      ...claimData,
-                      accident: e.target.value,
-                      accidentDate: "",
-                    })
-                  }
-                >
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                </select>
-              </div>
+           <div className="create-claim-actions">
+  <button
+    type="button"
+    className="claim-cancel-btn"
+    onClick={() => setShowCreateForm(false)}
+  >
+    Cancel
+  </button>
 
-              {claimData.accident === "Yes" && (
-                <div className="claim-form-group">
-                  <label>Accident Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={claimData.accidentDate}
-                    onChange={(e) =>
-                      setClaimData({
-                        ...claimData,
-                        accidentDate: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              )}
+  <button
+    type="button"
+    className="claim-cancel-btn"
+    disabled={loading || formLoading || !selectedForm}
+    onClick={(e) => handleCreateClaim(e, false)}
+  >
+    {loading ? "Saving..." : "Save as Draft"}
+  </button>
 
-              <div className="create-claim-actions">
-                <button
-                  type="button"
-                  className="claim-cancel-btn"
-                  onClick={() => setShowCreateForm(false)}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="claim-submit-btn"
-                  disabled={loading || formLoading || !selectedForm}
-                >
-                  {loading ? "Submitting..." : "Submit Claim"}
-                </button>
-              </div>
+  <button
+    type="submit"
+    className="claim-submit-btn"
+    disabled={loading || formLoading || !selectedForm}
+  >
+    {loading ? "Processing..." : "Submit Claim"}
+  </button>
+</div>
             </form>
           </div>
         </div>
@@ -664,8 +631,10 @@ export default function Claims() {
             </pre>
 
             {["SUBMITTED", "UNDER_REVIEW", "INFO_REQUESTED"].includes(
-              selectedClaim.status
-            ) && (
+  selectedClaim.status
+) &&
+  user.role !== "SUPER_ADMIN" &&
+  user.role !== "CUSTOMER" && (
               <form onSubmit={performAction}>
                 <label>Action</label>
                 <select
