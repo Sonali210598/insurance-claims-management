@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import API from "../services/api";
 import "./Management.css";
@@ -13,6 +12,16 @@ const FIELD_TYPES = [
   "radio",
   "file",
   "textarea",
+];
+
+const OPERATORS = [
+  { value: "equals", label: "Equals" },
+  { value: "notEquals", label: "Not Equals" },
+  { value: "greaterThan", label: "Greater Than" },
+  { value: "lessThan", label: "Less Than" },
+  { value: "contains", label: "Contains" },
+  { value: "isEmpty", label: "Is Empty" },
+  { value: "isNotEmpty", label: "Is Not Empty" },
 ];
 
 const emptyForm = {
@@ -30,7 +39,65 @@ const createField = (type = "text") => ({
   required: false,
   placeholder: "",
   options: ["Option 1", "Option 2"],
+  conditions: [],
+  requiredWhen: [],
 });
+
+const needsConditionValue = (operator) =>
+  !["isEmpty", "isNotEmpty"].includes(operator);
+
+// Conditional logic evaluator for frontend preview.
+const evaluateCondition = (condition, values) => {
+  const actualValue = values[condition.field];
+  const expectedValue = condition.value;
+
+  switch (condition.operator) {
+    case "equals":
+      return String(actualValue ?? "") === String(expectedValue ?? "");
+
+    case "notEquals":
+      return String(actualValue ?? "") !== String(expectedValue ?? "");
+
+    case "greaterThan":
+      return Number(actualValue) > Number(expectedValue);
+
+    case "lessThan":
+      return Number(actualValue) < Number(expectedValue);
+
+    case "contains":
+      return Array.isArray(actualValue)
+        ? actualValue.includes(expectedValue)
+        : String(actualValue ?? "").includes(String(expectedValue ?? ""));
+
+    case "isEmpty":
+      return (
+        actualValue === undefined ||
+        actualValue === null ||
+        actualValue === "" ||
+        (Array.isArray(actualValue) && actualValue.length === 0)
+      );
+
+    case "isNotEmpty":
+      return !(
+        actualValue === undefined ||
+        actualValue === null ||
+        actualValue === "" ||
+        (Array.isArray(actualValue) && actualValue.length === 0)
+      );
+
+    default:
+      return false;
+  }
+};
+
+const evaluateConditions = (conditions, values) => {
+  if (!Array.isArray(conditions) || conditions.length === 0) return true;
+
+  // All conditions must match (AND logic).
+  return conditions.every((condition) =>
+    evaluateCondition(condition, values)
+  );
+};
 
 export default function Forms() {
   const [forms, setForms] = useState([]);
@@ -43,6 +110,7 @@ export default function Forms() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [dragIndex, setDragIndex] = useState(null);
+  const [previewValues, setPreviewValues] = useState({});
 
   const loadData = async () => {
     try {
@@ -54,15 +122,19 @@ export default function Forms() {
         API.get("/products"),
       ]);
 
-      const formData = formRes.data.data;
+      const formData = formRes.data;
       const productData = productRes.data;
 
       setForms(
-        Array.isArray(formData) ? formData : formData?.forms || []
+        Array.isArray(formData)
+          ? formData
+          : formData?.forms || formData?.data?.forms || []
       );
 
       setProducts(
-        Array.isArray(productData) ? productData : productData?.products || []
+        Array.isArray(productData)
+          ? productData
+          : productData?.products || productData?.data?.products || []
       );
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load forms");
@@ -79,14 +151,19 @@ export default function Forms() {
     setEditingId(null);
     setForm({ ...emptyForm, fields: [] });
     setSettings("{}");
+    setPreviewValues({});
     setShowPreview(false);
+    setError("");
     setShowModal(true);
   };
 
   const openEdit = async (item) => {
     try {
+      setError("");
+
       const response = await API.get(`/forms/${item._id}`);
-      const data = response.data.data || response.data.form || response.data;
+      const data =
+        response.data.data || response.data.form || response.data;
 
       setEditingId(item._id);
 
@@ -97,10 +174,17 @@ export default function Forms() {
           ...field,
           id: field.id || `existing_${index}_${Date.now()}`,
           options: Array.isArray(field.options) ? field.options : [],
+          conditions: Array.isArray(field.conditions)
+            ? field.conditions
+            : [],
+          requiredWhen: Array.isArray(field.requiredWhen)
+            ? field.requiredWhen
+            : [],
         })),
       });
 
       setSettings(JSON.stringify(data.settings || {}, null, 2));
+      setPreviewValues({});
       setShowPreview(false);
       setShowModal(true);
     } catch (err) {
@@ -154,6 +238,234 @@ export default function Forms() {
     updateField(index, "options", options);
   };
 
+  // Add or update a condition.
+  const updateCondition = (
+    fieldIndex,
+    conditionType,
+    conditionIndex,
+    property,
+    value
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      fields: prev.fields.map((field, index) => {
+        if (index !== fieldIndex) return field;
+
+        const conditions = [...(field[conditionType] || [])];
+
+        conditions[conditionIndex] = {
+          ...conditions[conditionIndex],
+          [property]: value,
+        };
+
+        return { ...field, [conditionType]: conditions };
+      }),
+    }));
+  };
+
+  const addCondition = (fieldIndex, conditionType) => {
+    const currentField = form.fields[fieldIndex];
+
+    const availableFields = form.fields.filter(
+      (field, index) =>
+        index !== fieldIndex && field.name.trim()
+    );
+
+    if (!availableFields.length) {
+      setError("Add another field with a Field Name before adding a condition.");
+      return;
+    }
+
+    setError("");
+
+    const firstField = availableFields[0];
+
+    const newCondition = {
+      field: firstField.name,
+      operator: "equals",
+      value: "",
+    };
+
+    setForm((prev) => ({
+      ...prev,
+      fields: prev.fields.map((field, index) =>
+        index === fieldIndex
+          ? {
+              ...field,
+              [conditionType]: [
+                ...(field[conditionType] || []),
+                newCondition,
+              ],
+            }
+          : field
+      ),
+    }));
+  };
+
+  const removeCondition = (fieldIndex, conditionType, conditionIndex) => {
+    setForm((prev) => ({
+      ...prev,
+      fields: prev.fields.map((field, index) =>
+        index === fieldIndex
+          ? {
+              ...field,
+              [conditionType]: (field[conditionType] || []).filter(
+                (_, i) => i !== conditionIndex
+              ),
+            }
+          : field
+      ),
+    }));
+  };
+
+  const renderConditionEditor = (field, index, conditionType, title) => {
+    const conditions = field[conditionType] || [];
+
+    const availableFields = form.fields.filter(
+      (item, fieldIndex) =>
+        fieldIndex !== index && item.name.trim()
+    );
+
+    return (
+      <div className="fb-condition-section">
+        <div className="fb-condition-heading">
+          <div>
+            <strong>{title}</strong>
+            <small>
+              {conditions.length
+                ? "All conditions must match."
+                : "No conditions added."}
+            </small>
+          </div>
+
+          <button
+            type="button"
+            className="mg-secondary"
+            onClick={() => addCondition(index, conditionType)}
+            disabled={!availableFields.length}
+          >
+            + Add Condition
+          </button>
+        </div>
+
+        {conditions.map((condition, conditionIndex) => {
+          const sourceField = availableFields.find(
+            (item) => item.name === condition.field
+          );
+
+          return (
+            <div
+              className="fb-condition-row"
+              key={`${conditionType}_${conditionIndex}`}
+            >
+              <select
+                value={condition.field}
+                onChange={(e) =>
+                  updateCondition(
+                    index,
+                    conditionType,
+                    conditionIndex,
+                    "field",
+                    e.target.value
+                  )
+                }
+              >
+                <option value="">Select field</option>
+                {availableFields.map((item) => (
+                  <option key={item.id} value={item.name}>
+                    {item.label || item.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={condition.operator}
+                onChange={(e) => {
+                  const operator = e.target.value;
+
+                  setForm((prev) => ({
+                    ...prev,
+                    fields: prev.fields.map((item, i) => {
+                      if (i !== index) return item;
+
+                      const updated = [...(item[conditionType] || [])];
+
+                      updated[conditionIndex] = {
+                        ...updated[conditionIndex],
+                        operator,
+                        ...(needsConditionValue(operator)
+                          ? {}
+                          : { value: undefined }),
+                      };
+
+                      return { ...item, [conditionType]: updated };
+                    }),
+                  }));
+                }}
+              >
+                {OPERATORS.map((operator) => (
+                  <option key={operator.value} value={operator.value}>
+                    {operator.label}
+                  </option>
+                ))}
+              </select>
+
+              {needsConditionValue(condition.operator) && (
+                sourceField &&
+                ["dropdown", "radio"].includes(sourceField.type) ? (
+                  <select
+                    value={condition.value ?? ""}
+                    onChange={(e) =>
+                      updateCondition(
+                        index,
+                        conditionType,
+                        conditionIndex,
+                        "value",
+                        e.target.value
+                      )
+                    }
+                  >
+                    <option value="">Select value</option>
+                    {(sourceField.options || []).map((option, i) => (
+                      <option key={i} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="Condition value"
+                    value={condition.value ?? ""}
+                    onChange={(e) =>
+                      updateCondition(
+                        index,
+                        conditionType,
+                        conditionIndex,
+                        "value",
+                        e.target.value
+                      )
+                    }
+                  />
+                )
+              )}
+
+              <button
+                type="button"
+                className="fb-remove"
+                onClick={() =>
+                  removeCondition(index, conditionType, conditionIndex)
+                }
+              >
+                Remove
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   const saveForm = async (e) => {
     e.preventDefault();
 
@@ -178,6 +490,25 @@ export default function Forms() {
           setError(`${field.label} must have at least one option.`);
           return;
         }
+
+        for (const conditionType of ["conditions", "requiredWhen"]) {
+          const conditions = field[conditionType] || [];
+
+          for (const condition of conditions) {
+            if (!condition.field || !condition.operator) {
+              setError(`${field.label}: complete all condition fields.`);
+              return;
+            }
+
+            if (
+              needsConditionValue(condition.operator) &&
+              (condition.value === undefined || condition.value === "")
+            ) {
+              setError(`${field.label}: enter a condition value.`);
+              return;
+            }
+          }
+        }
       }
 
       const parsedSettings = JSON.parse(settings);
@@ -185,7 +516,31 @@ export default function Forms() {
       const payload = {
         name: form.name.trim(),
         productId: form.productId,
-        fields: form.fields.map(({ id, ...field }) => field),
+        fields: form.fields.map(({ id, ...field }) => {
+          const cleanField = { ...field };
+
+          if (Array.isArray(cleanField.conditions)) {
+            cleanField.conditions = cleanField.conditions.map(
+              ({ field, operator, value }) => ({
+                field,
+                operator,
+                ...(value !== undefined ? { value } : {}),
+              })
+            );
+          }
+
+          if (Array.isArray(cleanField.requiredWhen)) {
+            cleanField.requiredWhen = cleanField.requiredWhen.map(
+              ({ field, operator, value }) => ({
+                field,
+                operator,
+                ...(value !== undefined ? { value } : {}),
+              })
+            );
+          }
+
+          return cleanField;
+        }),
         settings: parsedSettings,
       };
 
@@ -225,42 +580,86 @@ export default function Forms() {
     }
   };
 
-  const renderPreviewField = (field) => {
+  const updatePreviewValue = (fieldName, value) => {
+    setPreviewValues((prev) => ({
+      ...prev,
+      [fieldName]: value,
+    }));
+  };
+
+  const renderPreviewField = (field, required) => {
     const common = {
-      required: field.required,
+      required,
       placeholder: field.placeholder || "",
+      name: field.name,
     };
 
     if (field.type === "textarea") {
-      return <textarea {...common} rows="3" />;
+      return (
+        <textarea
+          {...common}
+          rows="3"
+          value={previewValues[field.name] || ""}
+          onChange={(e) =>
+            updatePreviewValue(field.name, e.target.value)
+          }
+        />
+      );
     }
 
     if (field.type === "dropdown") {
       return (
-        <select {...common} defaultValue="">
+        <select
+          {...common}
+          value={previewValues[field.name] || ""}
+          onChange={(e) =>
+            updatePreviewValue(field.name, e.target.value)
+          }
+        >
           <option value="">Select an option</option>
           {(field.options || []).map((option, i) => (
-            <option key={i} value={option}>{option}</option>
+            <option key={i} value={option}>
+              {option}
+            </option>
           ))}
         </select>
       );
     }
 
-    if (field.type === "radio" || field.type === "checkbox") {
+    if (field.type === "radio") {
       return (
         <div className="fb-preview-options">
-          {(field.options?.length ? field.options : ["Yes"]).map((option, i) => (
+          {(field.options || []).map((option, i) => (
             <label key={i}>
               <input
-                type={field.type}
+                type="radio"
                 name={field.name}
                 value={option}
-                required={field.required && field.type === "radio"}
+                required={required}
+                checked={previewValues[field.name] === option}
+                onChange={() =>
+                  updatePreviewValue(field.name, option)
+                }
               />
               {option}
             </label>
           ))}
         </div>
+      );
+    }
+
+    if (field.type === "checkbox") {
+      return (
+        <label className="fb-preview-checkbox">
+          <input
+            type="checkbox"
+            checked={Boolean(previewValues[field.name])}
+            onChange={(e) =>
+              updatePreviewValue(field.name, e.target.checked)
+            }
+          />
+          {field.placeholder || "Yes"}
+        </label>
       );
     }
 
@@ -271,6 +670,17 @@ export default function Forms() {
           ["text", "number", "date", "file"].includes(field.type)
             ? field.type
             : "text"
+        }
+        value={
+          field.type === "file"
+            ? undefined
+            : previewValues[field.name] ?? ""
+        }
+        onChange={(e) =>
+          updatePreviewValue(
+            field.name,
+            field.type === "file" ? e.target.files?.[0]?.name || "" : e.target.value
+          )
         }
       />
     );
@@ -314,7 +724,9 @@ export default function Forms() {
                     <td><strong>{item.name}</strong></td>
                     <td>
                       {item.productId?.name ||
-                        products.find((p) => p._id === item.productId)?.name ||
+                        products.find(
+                          (p) => p._id === item.productId
+                        )?.name ||
                         "—"}
                     </td>
                     <td>v{item.version}</td>
@@ -328,7 +740,9 @@ export default function Forms() {
                       <div className="mg-actions">
                         {item.status === "DRAFT" && (
                           <>
-                            <button onClick={() => openEdit(item)}>Edit</button>
+                            <button onClick={() => openEdit(item)}>
+                              Edit
+                            </button>
                             <button onClick={() => publishForm(item._id)}>
                               Publish
                             </button>
@@ -341,7 +755,9 @@ export default function Forms() {
 
                 {!forms.length && (
                   <tr>
-                    <td colSpan="6" className="mg-empty">No forms found.</td>
+                    <td colSpan="6" className="mg-empty">
+                      No forms found.
+                    </td>
                   </tr>
                 )}
               </tbody>
@@ -391,7 +807,9 @@ export default function Forms() {
                 >
                   <option value="">Select product</option>
                   {products.map((p) => (
-                    <option key={p._id} value={p._id}>{p.name}</option>
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -421,10 +839,14 @@ export default function Forms() {
                     <h3>Form Fields</h3>
                     <span>{form.fields.length} fields added</span>
                   </div>
+
                   <button
                     type="button"
                     className="mg-secondary"
-                    onClick={() => setShowPreview(!showPreview)}
+                    onClick={() => {
+                      setShowPreview(!showPreview);
+                      setPreviewValues({});
+                    }}
                   >
                     {showPreview ? "Back to Builder" : "Preview Form"}
                   </button>
@@ -433,23 +855,51 @@ export default function Forms() {
                 {showPreview ? (
                   <div className="fb-preview">
                     <h2>{form.name || "Untitled Form"}</h2>
-                    <p>Preview of your claim form</p>
+                    <p>Interactive preview of your claim form</p>
 
-                    {form.fields.map((field, index) => (
-                      <div className="fb-preview-field" key={field.id || index}>
-                        <label>
-                          {field.label || "Untitled Field"}
-                          {field.required && <span> *</span>}
-                        </label>
-                        {renderPreviewField(field)}
-                      </div>
-                    ))}
+                    {form.fields.map((field, index) => {
+                      const visible = evaluateConditions(
+                        field.conditions,
+                        previewValues
+                      );
+
+                      if (!visible) return null;
+
+                      const conditionallyRequired =
+                        Array.isArray(field.requiredWhen) &&
+                        field.requiredWhen.length > 0 &&
+                        evaluateConditions(
+                          field.requiredWhen,
+                          previewValues
+                        );
+
+                      const required =
+                        Boolean(field.required) || conditionallyRequired;
+
+                      return (
+                        <div
+                          className="fb-preview-field"
+                          key={field.id || index}
+                        >
+                          <label>
+                            {field.label || "Untitled Field"}
+                            {required && <span> *</span>}
+                          </label>
+
+                          {renderPreviewField(field, required)}
+                        </div>
+                      );
+                    })}
 
                     {!form.fields.length && (
-                      <p className="mg-empty">Add fields to see the preview.</p>
+                      <p className="mg-empty">
+                        Add fields to see the preview.
+                      </p>
                     )}
 
-                    <button type="button" disabled>Submit Preview</button>
+                    <button type="button" disabled>
+                      Submit Preview
+                    </button>
                   </div>
                 ) : (
                   <div className="fb-field-list">
@@ -466,7 +916,9 @@ export default function Forms() {
                         <div className="fb-field-heading">
                           <div className="fb-field-title">
                             <span className="fb-drag">⠿</span>
-                            <strong>{field.label || `Field ${index + 1}`}</strong>
+                            <strong>
+                              {field.label || `Field ${index + 1}`}
+                            </strong>
                             <small>{field.type}</small>
                           </div>
 
@@ -488,18 +940,26 @@ export default function Forms() {
                               placeholder="e.g. Incident Date"
                               onChange={(e) => {
                                 const label = e.target.value;
-                                updateField(index, "label", label);
-                                if (!field.name) {
-                                  updateField(
-                                    index,
-                                    "name",
-                                    label
-                                      .toLowerCase()
-                                      .trim()
-                                      .replace(/[^a-z0-9]+/g, "_")
-                                      .replace(/^_|_$/g, "")
-                                  );
-                                }
+                                const generatedName = label
+                                  .toLowerCase()
+                                  .trim()
+                                  .replace(/[^a-z0-9]+/g, "_")
+                                  .replace(/^_|_$/g, "");
+
+                                setForm((prev) => ({
+                                  ...prev,
+                                  fields: prev.fields.map((item, i) =>
+                                    i === index
+                                      ? {
+                                          ...item,
+                                          label,
+                                          name: item.name
+                                            ? item.name
+                                            : generatedName,
+                                        }
+                                      : item
+                                  ),
+                                }));
                               }}
                             />
                           </div>
@@ -514,7 +974,10 @@ export default function Forms() {
                                 updateField(
                                   index,
                                   "name",
-                                  e.target.value.replace(/[^a-zA-Z0-9_]/g, "")
+                                  e.target.value.replace(
+                                    /[^a-zA-Z0-9_]/g,
+                                    ""
+                                  )
                                 )
                               }
                             />
@@ -529,7 +992,9 @@ export default function Forms() {
                               }
                             >
                               {FIELD_TYPES.map((type) => (
-                                <option key={type} value={type}>{type}</option>
+                                <option key={type} value={type}>
+                                  {type}
+                                </option>
                               ))}
                             </select>
                           </div>
@@ -539,19 +1004,25 @@ export default function Forms() {
                             <input
                               value={field.placeholder || ""}
                               onChange={(e) =>
-                                updateField(index, "placeholder", e.target.value)
+                                updateField(
+                                  index,
+                                  "placeholder",
+                                  e.target.value
+                                )
                               }
                             />
                           </div>
                         </div>
 
-                        {["dropdown", "radio", "checkbox"].includes(field.type) && (
+                        {["dropdown", "radio"].includes(field.type) && (
                           <div className="fb-options">
                             <label>Options (comma separated)</label>
                             <input
                               value={(field.options || []).join(", ")}
                               placeholder="Option 1, Option 2, Option 3"
-                              onChange={(e) => handleOptions(index, e.target.value)}
+                              onChange={(e) =>
+                                handleOptions(index, e.target.value)
+                              }
                             />
                           </div>
                         )}
@@ -561,11 +1032,39 @@ export default function Forms() {
                             type="checkbox"
                             checked={Boolean(field.required)}
                             onChange={(e) =>
-                              updateField(index, "required", e.target.checked)
+                              updateField(
+                                index,
+                                "required",
+                                e.target.checked
+                              )
                             }
                           />
                           This field is required
                         </label>
+
+                        <div className="fb-logic-panel">
+                          <h4>Conditional Logic</h4>
+                          <p>
+                            Show this field only when the following conditions
+                            match.
+                          </p>
+
+                          {renderConditionEditor(
+                            field,
+                            index,
+                            "conditions",
+                            "Show Field When"
+                          )}
+
+                          <div className="fb-logic-divider" />
+
+                          {renderConditionEditor(
+                            field,
+                            index,
+                            "requiredWhen",
+                            "Make Field Required When"
+                          )}
+                        </div>
                       </div>
                     ))}
 
@@ -573,7 +1072,10 @@ export default function Forms() {
                       <div className="fb-empty">
                         <div>＋</div>
                         <h3>No fields added yet</h3>
-                        <p>Select a field type from the left panel to start building.</p>
+                        <p>
+                          Select a field type from the left panel to start
+                          building.
+                        </p>
                       </div>
                     )}
                   </div>

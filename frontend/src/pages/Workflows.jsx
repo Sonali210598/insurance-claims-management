@@ -30,9 +30,9 @@ export default function Workflows() {
         API.get("/workflows"),
         API.get("/products"),
       ]);
-
-      const w = workflowRes.data.data;
-      const p = productRes.data.data;
+      console.log(productRes.data)
+      const w = workflowRes.data;
+      const p = productRes.data.products;
       setWorkflows(Array.isArray(w) ? w : w?.workflows || []);
       setProducts(Array.isArray(p) ? p : p?.products || []);
     } catch (err) {

@@ -266,17 +266,42 @@ const ALLOWED_OPERATORS = [
       });
   
       ["conditions", "requiredWhen"].forEach((key) => {
-        (field[key] || []).forEach((condition) => {
+        const rules = field[key];
+      
+        if (rules === undefined) return;
+      
+        if (!Array.isArray(rules)) return;
+      
+        rules.forEach((condition) => {
           if (
             !condition ||
+            typeof condition !== "object" ||
             typeof condition.field !== "string" ||
             !ALLOWED_OPERATORS.includes(condition.operator)
           ) {
             errors.push(`Field ${index + 1}: invalid ${key} condition`);
+            return;
+          }
+      
+          if (
+            !fieldMap.has(condition.field) ||
+            condition.field === field.name
+          ) {
+            errors.push(
+              `Field ${index + 1}: invalid condition reference`
+            );
+          }
+      
+          if (
+            !["isEmpty", "isNotEmpty"].includes(condition.operator) &&
+            !Object.prototype.hasOwnProperty.call(condition, "value")
+          ) {
+            errors.push(
+              `Field ${index + 1}: condition value is required`
+            );
           }
         });
       });
-  
       if (field.calculation) {
         const calculation = field.calculation;
   
